@@ -154,7 +154,13 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
                             error={hasError}
                             helperText={hasError ? errorMsg : ''}
                             size="small"
-                            slotProps={{ htmlInput: { autoComplete: field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : 'off' } }}
+                            slotProps={{
+                              inputLabel: field.type === 'date' ? { shrink: true } : undefined,
+                              htmlInput: {
+                                autoComplete:
+                                  field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : 'off',
+                              },
+                            }}
                           />
                         )}
                       </Field>
@@ -171,7 +177,7 @@ const DynamicForm: React.FC<DynamicFormProps> = ({
                 </Button>
               )}
               <Button type="submit" variant="contained" disabled={isSubmitting} sx={{ fontWeight: 600 }}>
-                {isLastStep ? 'Submit & Complete' : 'Next Step →'}
+                {isLastStep ? 'Review & Submit →' : 'Next Step →'}
               </Button>
             </Box>
           </Box>

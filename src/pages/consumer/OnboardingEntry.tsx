@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../../app/store';
 import { upsertSession } from '../../features/store/sessionsSlice';
-import { generateId, getStartNode, getStepNodes } from '../../utils/helpers';
+import { generateId, getStartNode, getStepNodes, isEndNode, resolveNextInteractiveNode } from '../../utils/helpers';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -60,34 +60,46 @@ const OnboardingEntry: React.FC = () => {
 
   const handleBegin = () => {
     if (existingSession) {
-      navigate(`/onboarding/${workflowId}/step/${existingSession.currentNodeId}?session=${existingSession.sessionId}`);
-      return;
+      const currentExists = workflow.nodes.some(n => n.id === existingSession.currentNodeId);
+      if (currentExists && isEndNode(workflow, existingSession.currentNodeId)) {
+        navigate(`/onboarding/${workflowId}/review?session=${existingSession.sessionId}`);
+        return;
+      }
+      if (currentExists) {
+        navigate(`/onboarding/${workflowId}/step/${existingSession.currentNodeId}?session=${existingSession.sessionId}`);
+        return;
+      }
     }
 
-    const firstStepNode = stepNodes[0];
-    if (!firstStepNode) {
+    const firstFromStart = startNode ? resolveNextInteractiveNode(workflow, startNode.id) : undefined;
+    const firstNode =
+      firstFromStart && !isEndNode(workflow, firstFromStart.id)
+        ? firstFromStart
+        : stepNodes[0];
+
+    if (!firstNode) {
       console.error('No step nodes found in workflow');
       return;
     }
 
-    const sessionId = generateId('sess');
-    const consumerId = generateId('con');
+    const sessionId = existingSession?.sessionId ?? generateId('sess');
+    const consumerId = existingSession?.consumerId ?? generateId('con');
     const now = new Date().toISOString();
 
     const newSession = {
       sessionId,
       workflowId: workflow.id,
       consumerId,
-      currentNodeId: firstStepNode.id,
+      currentNodeId: firstNode.id,
       completedNodeIds: startNode ? [startNode.id] : [],
-      valuesByNodeId: {},
+      valuesByNodeId: existingSession?.valuesByNodeId ?? {},
       status: 'in-progress' as const,
-      createdAt: now,
+      createdAt: existingSession?.createdAt ?? now,
       updatedAt: now,
     };
 
     dispatch(upsertSession(newSession));
-    navigate(`/onboarding/${workflowId}/step/${firstStepNode.id}?session=${sessionId}`);
+    navigate(`/onboarding/${workflowId}/step/${firstNode.id}?session=${sessionId}`);
   };
 
   return (

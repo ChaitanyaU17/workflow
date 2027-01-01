@@ -45,9 +45,21 @@ const OnboardingDone: React.FC = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, position: 'relative', overflow: 'hidden', opacity: animIn ? 1 : 0, transform: animIn ? 'translateY(0)' : 'translateY(24px)', transition: 'opacity 0.5s ease, transform 0.5s ease' }}>
-      <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+      <Box
+        aria-hidden="true"
+        sx={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          overflow: 'hidden',
+          '@keyframes floatDot': {
+            '0%, 100%': { transform: 'translateY(0)' },
+            '50%': { transform: 'translateY(-14px)' },
+          },
+        }}
+      >
         {Array.from({ length: 12 }).map((_, i) => (
-          <Box key={i} sx={{ position: 'absolute', width: 12, height: 12, borderRadius: '50%', bgcolor: ['#10b981', '#6366f1', '#f59e0b', '#ef4444'][i % 4], top: `${10 + (i * 7) % 80}%`, left: `${5 + (i * 8) % 90}%`, opacity: 0.6, animation: `float${i % 3} 3s ease-in-out infinite`, animationDelay: `${i * 0.2}s` }} />
+          <Box key={i} sx={{ position: 'absolute', width: 12, height: 12, borderRadius: '50%', bgcolor: ['#10b981', '#6366f1', '#f59e0b', '#ef4444'][i % 4], top: `${10 + (i * 7) % 80}%`, left: `${5 + (i * 8) % 90}%`, opacity: 0.6, animation: 'floatDot 3s ease-in-out infinite', animationDelay: `${i * 0.2}s` }} />
         ))}
       </Box>
 

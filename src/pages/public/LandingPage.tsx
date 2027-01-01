@@ -178,8 +178,8 @@ const LandingPage: React.FC = () => {
             Get Started Free
           </Button>
           <Button
-            component="a"
-            href="/onboarding/wf-demo-001"
+            component={Link}
+            to="/onboarding/wf-demo-001"
             variant="outlined"
             size="large"
             startIcon={<PlayArrowOutlinedIcon />}

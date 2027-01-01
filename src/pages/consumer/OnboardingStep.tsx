@@ -2,8 +2,14 @@ import React, { useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../../app/store';
-import { saveNodeValues, advanceNode, completeSession } from '../../features/store/sessionsSlice';
-import { getNextNode, getStepNodes, isEndNode } from '../../utils/helpers';
+import { saveNodeValues, advanceNode } from '../../features/store/sessionsSlice';
+import {
+  getOutgoingEdges,
+  getPreviousStepNodeId,
+  getStepNodes,
+  isEndNode,
+  resolveNextInteractiveNode,
+} from '../../utils/helpers';
 import DynamicForm from '../../components/consumer/DynamicForm';
 import StepperNav from '../../components/consumer/StepperNav';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -46,45 +52,126 @@ const OnboardingStep: React.FC = () => {
   const currentNode = workflow.nodes.find(n => n.id === nodeId);
   if (!currentNode) return <LoadingSpinner message="Loading step…" />;
 
-  const formSchemaId = currentNode.data.formSchemaId as string | undefined;
-  const form = forms.find(f => f.id === formSchemaId);
   const stepNodes = getStepNodes(workflow);
-  const nextNode = getNextNode(workflow, nodeId!);
-
-  const stepsForStepper = stepNodes.map(n => ({
+  const stepsForStepper = stepNodes.map((n, idx) => ({
     id: n.id,
     label: n.data.label as string,
-    stepNo: n.data.stepNo as number,
+    stepNo: idx + 1,
   }));
-  const currentStepNo = (currentNode.data.stepNo as number) ?? 1;
-  const isLast = !nextNode || isEndNode(workflow, nextNode.id);
 
-  const prevEdge = workflow.edges.find(e => e.target === nodeId);
-  const prevNode = prevEdge ? workflow.nodes.find(n => n.id === prevEdge.source) : null;
-  const prevStepNode = prevNode?.data.nodeType === 'step' ? prevNode : null;
+  const currentStepIdx = stepNodes.findIndex(n => n.id === currentNode.id);
+  const currentStepNo = currentStepIdx >= 0 ? currentStepIdx + 1 : ((currentNode.data.stepNo as number) ?? 1);
+
+  const prevStepNodeId = getPreviousStepNodeId(workflow, currentNode.id, session.completedNodeIds);
 
   const handleBack = () => {
-    if (prevStepNode) {
-      navigate(`/onboarding/${workflowId}/step/${prevStepNode.id}?session=${sessionId}`);
+    if (prevStepNodeId) {
+      navigate(`/onboarding/${workflowId}/step/${prevStepNodeId}?session=${sessionId}`);
     } else {
       navigate(`/onboarding/${workflowId}`);
     }
   };
 
-  const handleSubmit = (values: Record<string, unknown>) => {
-    dispatch(saveNodeValues({ sessionId, nodeId: nodeId!, values }));
-    if (isLast) {
-      dispatch(advanceNode({ sessionId, completedNodeId: nodeId!, nextNodeId: nextNode?.id ?? nodeId! }));
-      dispatch(completeSession(sessionId));
-      navigate(`/onboarding/${workflowId}/review?session=${sessionId}`);
-    } else if (nextNode) {
-      dispatch(advanceNode({ sessionId, completedNodeId: nodeId!, nextNodeId: nextNode.id }));
-      if (nextNode.data.nodeType === 'end') {
-        dispatch(completeSession(sessionId));
+  if (currentNode.data.nodeType === 'decision') {
+    const outgoingEdges = getOutgoingEdges(workflow, currentNode.id);
+
+    const handleChooseBranch = (targetId: string, branchLabel: string) => {
+      dispatch(saveNodeValues({ sessionId, nodeId: currentNode.id, values: { choice: branchLabel } }));
+      const resolved =
+        workflow.nodes.find(n => n.id === targetId)?.data.nodeType === 'decision'
+          ? resolveNextInteractiveNode(workflow, targetId)
+          : workflow.nodes.find(n => n.id === targetId);
+
+      const destination = resolved ?? workflow.nodes.find(n => n.id === targetId);
+      const nextId = destination?.id ?? currentNode.id;
+      dispatch(advanceNode({ sessionId, completedNodeId: currentNode.id, nextNodeId: nextId }));
+
+      if (!destination || isEndNode(workflow, destination.id)) {
         navigate(`/onboarding/${workflowId}/review?session=${sessionId}`);
       } else {
-        navigate(`/onboarding/${workflowId}/step/${nextNode.id}?session=${sessionId}`);
+        navigate(`/onboarding/${workflowId}/step/${destination.id}?session=${sessionId}`);
       }
+    };
+
+    return (
+      <Box sx={{ maxWidth: 680, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 0 }}>
+        <Box sx={{ px: 2, pt: 2, pb: 0 }}>
+          <StepperNav
+            steps={stepsForStepper}
+            currentStepNo={currentStepNo}
+            currentStepId={currentNode.id}
+            completedStepIds={session.completedNodeIds}
+          />
+        </Box>
+
+        <Box sx={{ p: 3 }}>
+          <Paper variant="outlined" sx={{ borderRadius: 2.5, p: 3, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+            <Box>
+              <Chip label="Decision Step" size="small" color="warning" variant="outlined" sx={{ fontWeight: 600, mb: 1 }} />
+              <Typography variant="h5" sx={{ fontWeight: 800 }}>
+                {currentNode.data.label as string}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                Select how you would like to proceed.
+              </Typography>
+            </Box>
+
+            {outgoingEdges.length === 0 ? (
+              <Button
+                variant="contained"
+                onClick={() => navigate(`/onboarding/${workflowId}/review?session=${sessionId}`)}
+                sx={{ alignSelf: 'flex-start', fontWeight: 600 }}
+              >
+                Continue to Review →
+              </Button>
+            ) : (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                {outgoingEdges.map(edge => {
+                  const targetNode = workflow.nodes.find(n => n.id === edge.target);
+                  const branchLabel =
+                    (typeof edge.label === 'string' && edge.label.trim()) ||
+                    (targetNode?.data.label as string | undefined) ||
+                    'Continue';
+                  return (
+                    <Button
+                      key={edge.id}
+                      variant="outlined"
+                      size="large"
+                      onClick={() => handleChooseBranch(edge.target, branchLabel)}
+                      sx={{ justifyContent: 'space-between', fontWeight: 600, py: 1.5, px: 2.5 }}
+                    >
+                      <span>{branchLabel}</span>
+                      <span>→</span>
+                    </Button>
+                  );
+                })}
+              </Box>
+            )}
+
+            <Box sx={{ pt: 1, borderTop: 1, borderColor: 'divider' }}>
+              <Button variant="text" onClick={handleBack} sx={{ fontWeight: 600 }}>
+                ← Back
+              </Button>
+            </Box>
+          </Paper>
+        </Box>
+      </Box>
+    );
+  }
+
+  const formSchemaId = currentNode.data.formSchemaId as string | undefined;
+  const form = forms.find(f => f.id === formSchemaId);
+  const nextNode = resolveNextInteractiveNode(workflow, currentNode.id);
+  const isLast = !nextNode || isEndNode(workflow, nextNode.id);
+
+  const handleSubmit = (values: Record<string, unknown>) => {
+    dispatch(saveNodeValues({ sessionId, nodeId: currentNode.id, values }));
+    if (isLast) {
+      dispatch(advanceNode({ sessionId, completedNodeId: currentNode.id, nextNodeId: nextNode?.id ?? currentNode.id }));
+      navigate(`/onboarding/${workflowId}/review?session=${sessionId}`);
+    } else if (nextNode) {
+      dispatch(advanceNode({ sessionId, completedNodeId: currentNode.id, nextNodeId: nextNode.id }));
+      navigate(`/onboarding/${workflowId}/step/${nextNode.id}?session=${sessionId}`);
     }
   };
 
@@ -95,17 +182,38 @@ const OnboardingStep: React.FC = () => {
           <Typography variant="h2" sx={{ lineHeight: 1 }}>📋</Typography>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>No form configured</Typography>
           <Typography variant="body2" color="text.secondary">This step has no form attached. Please contact the administrator.</Typography>
-          {!isLast && nextNode && (
-            <Button variant="contained" onClick={() => navigate(`/onboarding/${workflowId}/step/${nextNode.id}?session=${sessionId}`)} sx={{ fontWeight: 600 }}>
-              Skip to Next →
-            </Button>
-          )}
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button variant="outlined" onClick={handleBack} sx={{ fontWeight: 600 }}>← Back</Button>
+            {isLast ? (
+              <Button
+                variant="contained"
+                onClick={() => {
+                  dispatch(advanceNode({ sessionId, completedNodeId: currentNode.id, nextNodeId: nextNode?.id ?? currentNode.id }));
+                  navigate(`/onboarding/${workflowId}/review?session=${sessionId}`);
+                }}
+                sx={{ fontWeight: 600 }}
+              >
+                Continue to Review →
+              </Button>
+            ) : nextNode && (
+              <Button
+                variant="contained"
+                onClick={() => {
+                  dispatch(advanceNode({ sessionId, completedNodeId: currentNode.id, nextNodeId: nextNode.id }));
+                  navigate(`/onboarding/${workflowId}/step/${nextNode.id}?session=${sessionId}`);
+                }}
+                sx={{ fontWeight: 600 }}
+              >
+                Skip to Next →
+              </Button>
+            )}
+          </Box>
         </Paper>
       </Box>
     );
   }
 
-  const savedValues = session.valuesByNodeId[nodeId!] as Record<string, string | number | boolean> | undefined;
+  const savedValues = session.valuesByNodeId[currentNode.id] as Record<string, string | number | boolean> | undefined;
 
   return (
     <Box sx={{ maxWidth: 680, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 0 }}>
@@ -113,6 +221,7 @@ const OnboardingStep: React.FC = () => {
         <StepperNav
           steps={stepsForStepper}
           currentStepNo={currentStepNo}
+          currentStepId={currentNode.id}
           completedStepIds={session.completedNodeIds}
         />
       </Box>
@@ -136,7 +245,7 @@ const OnboardingStep: React.FC = () => {
           initialValues={savedValues}
           onSubmit={handleSubmit}
           onBack={handleBack}
-          isFirstStep={!prevStepNode}
+          isFirstStep={!prevStepNodeId}
           isLastStep={isLast}
         />
       </Box>

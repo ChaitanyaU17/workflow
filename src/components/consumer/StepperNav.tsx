@@ -15,11 +15,19 @@ interface Step {
 interface StepperNavProps {
   steps: Step[];
   currentStepNo: number;
+  currentStepId?: string;
   completedStepIds: string[];
 }
 
-const StepperNav: React.FC<StepperNavProps> = ({ steps, currentStepNo, completedStepIds }) => {
-  const activeIndex = steps.findIndex(s => s.stepNo === currentStepNo);
+const StepperNav: React.FC<StepperNavProps> = ({
+  steps,
+  currentStepNo,
+  currentStepId,
+  completedStepIds,
+}) => {
+  const activeIndex = currentStepId
+    ? steps.findIndex(s => s.id === currentStepId)
+    : steps.findIndex(s => s.stepNo === currentStepNo);
 
   return (
     <Box component="nav" aria-label="Progress" sx={{ width: '100%', py: 2 }}>
@@ -30,7 +38,7 @@ const StepperNav: React.FC<StepperNavProps> = ({ steps, currentStepNo, completed
       >
         {steps.map((step) => {
           const isCompleted = completedStepIds.includes(step.id);
-          const isCurrent = step.stepNo === currentStepNo;
+          const isCurrent = currentStepId ? step.id === currentStepId : step.stepNo === currentStepNo;
 
           return (
             <Step
