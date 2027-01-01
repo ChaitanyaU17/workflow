@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../app/store';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Paper from '@mui/material/Paper';
@@ -17,6 +18,7 @@ import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import SEOHead from '../../components/public/SEOHead';
 
 interface NormalizedPost {
+  id: string;
   slug: string;
   title: string;
   author: string;
@@ -53,13 +55,14 @@ const BlogListPage: React.FC = () => {
   const dynamicBlogs = useSelector((s: RootState) => s.blogs.blogs);
 
   const allPosts: NormalizedPost[] = dynamicBlogs.map(b => ({
+    id: b.id,
     slug: b.slug,
     title: b.title,
     author: b.author,
     date: b.date,
     category: b.category,
     excerpt: b.excerpt,
-    htmlContent: toHtmlString(b.content),
+    htmlContent: sanitizeHtml(toHtmlString(b.content)),
     isDynamic: true,
   }));
 
@@ -89,20 +92,19 @@ const BlogListPage: React.FC = () => {
       <Box sx={{ maxWidth: 920, mx: 'auto', px: { xs: 3, sm: 5 }, py: { xs: 6, sm: 8 } }}>
         {allPosts.length === 0 ? (
           <Box sx={{ textAlign: 'center', py: 10 }}>
-            <Typography sx={{ fontSize: '3rem', mb: 2 }}>📝</Typography>
             <Typography variant="h5" sx={{ fontWeight: 700, color: '#2E2522', mb: 1 }}>No posts yet</Typography>
-            <Typography variant="body2" sx={{ color: '#A89890' }}>Check back soon — new articles will be published here.</Typography>
+            <Typography variant="body2" sx={{ color: '#A89890' }}>Check back soon new articles will be published here.</Typography>
           </Box>
         ) : (
           <Grid container spacing={3}>
             {allPosts.map(post => {
-              const isOpen = expanded === post.slug;
+              const isOpen = expanded === post.id;
               const wordCount = stripHtml(post.htmlContent).split(/\s+/).filter(Boolean).length;
               const readTime = Math.ceil(wordCount / 200) || 1;
               const categoryColor = CATEGORY_COLORS[post.category] ?? '#5C4F4A';
 
               return (
-                <Grid size={{ xs: 12 }} key={post.slug}>
+                <Grid size={{ xs: 12 }} key={post.id}>
                   <Paper id={`blog-${post.slug}`} variant="outlined" sx={{ borderRadius: 3, border: '1.5px solid rgba(92,79,74,0.14)', bgcolor: '#FFFFFF', overflow: 'hidden', transition: 'all 0.2s', '&:hover': { borderColor: '#5C4F4A', boxShadow: '0 4px 20px rgba(92,79,74,0.1)' } }}>
 
                     <Box sx={{ p: { xs: 3, sm: 3.5 } }}>
@@ -133,7 +135,7 @@ const BlogListPage: React.FC = () => {
                       <Button
                         variant={isOpen ? 'contained' : 'outlined'}
                         size="small"
-                        onClick={() => setExpanded(isOpen ? null : post.slug)}
+                        onClick={() => setExpanded(isOpen ? null : post.id)}
                         endIcon={isOpen ? <ExpandLessIcon sx={{ fontSize: '1rem !important' }} /> : <ExpandMoreIcon sx={{ fontSize: '1rem !important' }} />}
                         sx={{ fontWeight: 600, fontSize: '0.8rem', borderRadius: 2 }}
                       >

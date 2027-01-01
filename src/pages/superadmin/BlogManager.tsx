@@ -4,6 +4,7 @@ import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import type { RootState } from '../../app/store';
 import { addBlog, updateBlog, deleteBlog, type BlogPost } from '../../features/store/blogSlice';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -53,7 +54,8 @@ function generateBlogId(): string {
 }
 
 function slugify(title: string): string {
-  return title.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
+  const slug = title.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
+  return slug || `post-${Date.now()}`;
 }
 
 function stripHtml(html: string): string {
@@ -131,14 +133,15 @@ const BlogManager: React.FC = () => {
     if (!validate()) return;
     const now = new Date().toISOString();
     const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    const sanitizedContent = sanitizeHtml(form.content);
 
     if (editingId) {
       const existing = blogs.find(b => b.id === editingId);
       if (!existing) return;
-      dispatch(updateBlog({ ...existing, title: form.title.trim(), slug: slugify(form.title.trim()), author: form.author.trim(), category: form.category, excerpt: form.excerpt.trim(), content: form.content, updatedAt: now }));
+      dispatch(updateBlog({ ...existing, title: form.title.trim(), slug: slugify(form.title.trim()), author: form.author.trim(), category: form.category, excerpt: form.excerpt.trim(), content: sanitizedContent, updatedAt: now }));
       setSuccessMsg('Blog post updated successfully.');
     } else {
-      dispatch(addBlog({ id: generateBlogId(), slug: slugify(form.title.trim()), title: form.title.trim(), author: form.author.trim(), category: form.category, excerpt: form.excerpt.trim(), content: form.content, date: dateStr, createdAt: now, updatedAt: now, createdBy: 'superadmin' }));
+      dispatch(addBlog({ id: generateBlogId(), slug: slugify(form.title.trim()), title: form.title.trim(), author: form.author.trim(), category: form.category, excerpt: form.excerpt.trim(), content: sanitizedContent, date: dateStr, createdAt: now, updatedAt: now, createdBy: 'superadmin' }));
       setSuccessMsg('Blog post created and published to the Blog page.');
     }
 
@@ -253,7 +256,7 @@ const BlogManager: React.FC = () => {
                     <Divider sx={{ borderColor: 'rgba(92,79,74,0.1)', mb: 1.25 }} />
                     <Box
                       sx={{ ...contentSx, maxHeight: 320, overflowY: 'auto', overflowX: 'hidden' }}
-                      dangerouslySetInnerHTML={{ __html: form.content }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(form.content) }}
                     />
                   </>
                 )}
@@ -311,7 +314,7 @@ const BlogManager: React.FC = () => {
                     <Divider sx={{ borderColor: 'rgba(92,79,74,0.1)' }} />
                     <Box sx={{ p: 2, bgcolor: '#F7F4F1' }}>
                       <Typography variant="caption" sx={{ fontWeight: 700, color: '#A89890', textTransform: 'uppercase', letterSpacing: 0.8, display: 'block', mb: 1.5 }}>Content Preview</Typography>
-                      <Box sx={{ bgcolor: '#FFFFFF', borderRadius: 2, p: 2, border: '1px solid rgba(92,79,74,0.12)', maxHeight: 400, overflowY: 'auto', overflowX: 'hidden', ...contentSx }} dangerouslySetInnerHTML={{ __html: blog.content }} />
+                      <Box sx={{ bgcolor: '#FFFFFF', borderRadius: 2, p: 2, border: '1px solid rgba(92,79,74,0.12)', maxHeight: 400, overflowY: 'auto', overflowX: 'hidden', ...contentSx }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(blog.content) }} />
                     </Box>
                   </Collapse>
 
