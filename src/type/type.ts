@@ -2,7 +2,7 @@ import type { Node, Edge } from '@xyflow/react';
 
 export type FieldType =
   | 'text' | 'number' | 'email' | 'phone'
-  | 'date' | 'select' | 'checkbox' | 'textarea' | 'file';
+  | 'date' | 'select' | 'checkbox' | 'textarea';
 
 export interface FieldValidation {
   required?: boolean;

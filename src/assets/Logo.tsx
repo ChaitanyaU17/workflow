@@ -52,7 +52,7 @@ const Logo: React.FC<LogoProps> = ({ size = 'md', variant = 'full', color = 'dar
               letterSpacing: '-0.01em',
             }}
           >
-            FlowBoard
+            Workflow X
           </Typography>
           <Typography
             sx={{
@@ -64,7 +64,7 @@ const Logo: React.FC<LogoProps> = ({ size = 'md', variant = 'full', color = 'dar
               lineHeight: 1,
             }}
           >
-            Onboarding Portal
+            Consumer Onboarding
           </Typography>
         </Box>
       )}

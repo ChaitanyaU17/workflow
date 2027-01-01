@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import Box from '@mui/material/Box';
@@ -242,8 +243,8 @@ const ContactPage: React.FC = () => {
                   building forms, and managing users.
                 </Typography>
                 <Button
-                  component="a"
-                  href="/documentation"
+                  component={Link}
+                  to="/documentation"
                   variant="outlined"
                   size="small"
                   endIcon={<MenuBookOutlinedIcon sx={{ fontSize: '0.9rem !important' }} />}

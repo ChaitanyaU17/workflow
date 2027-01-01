@@ -33,8 +33,6 @@ import OnboardingReview from './pages/consumer/OnboardingReview';
 import OnboardingDone from './pages/consumer/OnboardingDone';
 import ShareView from './pages/consumer/ShareView';
 
-import './App.css';
-
 const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -54,7 +52,7 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
           <Typography sx={{ fontSize: '1.5rem', color: '#5C4F4A', lineHeight: 1 }}>⬡</Typography>
           <Typography sx={{ fontSize: '1rem', fontWeight: 800, color: '#2E2522', fontFamily: '"Playfair Display", Georgia, serif', display: { xs: 'none', sm: 'block' }}}>
-            Consumer Onboarding
+            Workflow X
           </Typography>
           <Box sx={{ fontSize: '0.62rem', fontWeight: 700, px: 1, py: 0.25, bgcolor: 'rgba(92,79,74,0.1)', color: '#5C4F4A', borderRadius: 10, border: '1px solid rgba(92,79,74,0.2)', letterSpacing: '0.08em', textTransform: 'uppercase'}} >
             Admin

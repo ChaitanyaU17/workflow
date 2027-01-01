@@ -36,11 +36,12 @@ const FormBuilder: React.FC<FormBuilderProps> = ({ form, onSave, onCancel }) => 
   const [title, setTitle] = useState(form.title);
   const [fields, setFields] = useState<FormField[]>(form.fields);
   const [expandedFieldId, setExpandedFieldId] = useState<string | null>(null);
+  const [optionsDrafts, setOptionsDrafts] = useState<Record<string, string>>({});
 
   const addField = (type: FieldType) => {
     const newField: FormField = {
       id: generateId('fld'),
-      name: `field_${Date.now()}`,
+      name: generateId('field').replace(/-/g, '_'),
       label: `New ${type} field`,
       type,
       placeholder: '',
@@ -75,7 +76,20 @@ const FormBuilder: React.FC<FormBuilderProps> = ({ form, onSave, onCancel }) => 
     });
   };
 
-  const handleSave = () => onSave({ ...form, title, fields });
+  const handleSave = () => {
+    const seen = new Set<string>();
+    const normalizedFields = fields.map((f, idx) => {
+      const base = f.name.trim() || `field_${idx + 1}`;
+      let unique = base;
+      let counter = 2;
+      while (seen.has(unique)) {
+        unique = `${base}_${counter++}`;
+      }
+      seen.add(unique);
+      return unique === f.name ? f : { ...f, name: unique };
+    });
+    onSave({ ...form, title: title.trim() || 'Untitled Form', fields: normalizedFields });
+  };
 
   const getValidationSummary = (field: FormField): string[] => {
     const rules: string[] = [];
@@ -206,8 +220,21 @@ const FormBuilder: React.FC<FormBuilderProps> = ({ form, onSave, onCancel }) => 
                         {field.type === 'select' && (
                           <TextField
                             label="Options (comma-separated)"
-                            value={(field.validation.options ?? []).join(', ')}
-                            onChange={e => updateValidation(field.id, { options: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
+                            value={optionsDrafts[field.id] ?? (field.validation.options ?? []).join(', ')}
+                            onChange={e => {
+                              const raw = e.target.value;
+                              setOptionsDrafts(prev => ({ ...prev, [field.id]: raw }));
+                              updateValidation(field.id, {
+                                options: raw.split(',').map(s => s.trim()).filter(Boolean),
+                              });
+                            }}
+                            onBlur={() => {
+                              setOptionsDrafts(prev => {
+                                const next = { ...prev };
+                                delete next[field.id];
+                                return next;
+                              });
+                            }}
                             placeholder="Option A, Option B, Option C"
                             fullWidth
                             size="small"

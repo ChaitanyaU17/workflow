@@ -37,18 +37,19 @@ const WorkflowPreview: React.FC<WorkflowPreviewProps> = ({ workflow, highlightNo
         elementsSelectable={false}
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={16} size={1} color="rgba(255,255,255,0.05)" />
+        <Background gap={16} size={1} color="rgba(92,79,74,0.08)" />
         <Controls showInteractive={false} />
         <MiniMap
           nodeStrokeWidth={3}
           nodeColor={n => {
             const t = (n.data as { nodeType?: string }).nodeType;
-            if (t === 'start') return '#10b981';
-            if (t === 'end') return '#ef4444';
-            if (t === 'decision') return '#f59e0b';
-            return '#6366f1';
+            if (t === 'start') return '#27AE60';
+            if (t === 'end') return '#C0392B';
+            if (t === 'decision') return '#E67E22';
+            return '#5C4F4A';
           }}
-          style={{ background: 'rgba(15,15,30,0.6)' }}
+          style={{ background: '#F7F4F1', border: '1px solid rgba(92,79,74,0.18)', borderRadius: 8 }}
+          maskColor="rgba(92,79,74,0.06)"
         />
       </ReactFlow>
     </Box>

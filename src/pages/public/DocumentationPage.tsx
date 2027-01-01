@@ -296,9 +296,14 @@ const DocumentationPage: React.FC = () => {
                   the onboarding journey. Each step has its own form with configurable data fields.
                 </Para>
                 <Para>
+                  <strong style={{ color: '#2E2522' }}>Decision Node:</strong> Routes the flow
+                  between branches. A decision node with multiple outgoing edges lets consumers pick
+                  a branch path; a single outgoing edge passes straight through.
+                </Para>
+                <Para>
                   <strong style={{ color: '#2E2522' }}>End Node:</strong> The final node in the
-                  workflow. When a consumer reaches the End node, their session is marked as
-                  complete. You cannot delete the End node.
+                  workflow. When a consumer reaches the End node, they proceed to review and submit
+                  their onboarding session.
                 </Para>
                 <SectionTitle>Publishing Your Workflow</SectionTitle>
                 <Para>
@@ -328,20 +333,32 @@ const DocumentationPage: React.FC = () => {
                     desc: 'Single-line text input. Used for names, addresses, identification numbers, and other short string values.',
                   },
                   {
-                    type: 'Email',
-                    desc: 'Email input with built-in format validation. Automatically checks for valid email structure (user@domain.com).',
-                  },
-                  {
                     type: 'Number',
                     desc: 'Numeric input. Accepts integers and decimals. Supports min and max value constraints.',
                   },
                   {
-                    type: 'Boolean',
-                    desc: 'Yes/No toggle or checkbox. Used for consent confirmations, agreement acknowledgements, and binary choices.',
+                    type: 'Email',
+                    desc: 'Email input with built-in format validation. Automatically checks for valid email structure (user@domain.com).',
+                  },
+                  {
+                    type: 'Phone',
+                    desc: 'Phone input with built-in validation for 7–15 digit phone numbers and common formatting symbols.',
+                  },
+                  {
+                    type: 'Date',
+                    desc: 'Native date picker for dates such as Date of Birth or ID Expiry Date.',
                   },
                   {
                     type: 'Select',
                     desc: 'Dropdown selector with predefined options. You define the list of choices consumers can select from.',
+                  },
+                  {
+                    type: 'Checkbox',
+                    desc: 'True/false consent toggle. Used for terms acceptance, agreement acknowledgements, and binary choices.',
+                  },
+                  {
+                    type: 'Textarea',
+                    desc: 'Multi-line text input for longer entries such as street addresses or detailed notes.',
                   },
                 ].map(f => (
                   <Box key={f.type} sx={{ mb: 2 }}>
@@ -465,12 +482,17 @@ const DocumentationPage: React.FC = () => {
                   Managing Users
                 </Typography>
                 <Para>
-                  Workflow X has a three-tier user model: Admins, and Consumers.
+                  Workflow X has a three-tier user model: Super Admins, Admins, and Consumers.
                   Understanding how each role works is essential to setting up and maintaining a
                   well-structured onboarding operation.
                 </Para>
                 <SectionTitle>User Roles Overview</SectionTitle>
                 {[
+                  {
+                    role: 'Super Admin',
+                    icon: <GroupOutlinedIcon sx={{ fontSize: '1.3rem', color: '#5C4F4A' }} />,
+                    desc: 'Manages the entire platform, creates and activates/deactivates Admin accounts, oversees all workflows, and publishes blog posts.',
+                  },
                   {
                     role: 'Admin',
                     icon: <TuneIcon sx={{ fontSize: '1.3rem', color: '#5C4F4A' }} />,
@@ -578,38 +600,6 @@ const DocumentationPage: React.FC = () => {
               </TabPanel>
 
               <TabPanel value={tab} index={6}>
-                <SectionTitle>Admin Account Management</SectionTitle>
-                <StepCard
-                  step={2}
-                  title="Create a New Admin"
-                  desc="Click 'Create Admin' and fill in the admin's display name, username, and initial password."
-                />
-                <StepCard
-                  step={3}
-                  title="Toggle Admin Status"
-                  desc="Use the Active/Inactive toggle next to each admin account to enable or disable their access to the platform."
-                />
-                <StepCard
-                  step={4}
-                  title="View Admin Workflows"
-                  desc="As a Super Admin, you can see all workflows created by all admins in the platform, not just your own."
-                />
-                <SectionTitle>Global Sessions View</SectionTitle>
-                <Para>
-                  Super Admins can view all consumer onboarding sessions across all workflows and
-                  all admins. This provides a complete audit trail of consumer activity on the
-                  platform.
-                </Para>
-                <SectionTitle>Share Token Generation</SectionTitle>
-                <Para>
-                  Super Admins can generate secure, time-limited share tokens for specific consumer
-                  sessions. These tokens allow a third party to view selected consumer-submitted
-                  data via a unique share URL. The Super Admin configures which fields are visible
-                  in the share view.
-                </Para>
-              </TabPanel>
-
-              <TabPanel value={tab} index={7}>
                 <Typography
                   variant="h2"
                   sx={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: { xs: '1.6rem', sm: '2rem' }, color: '#2E2522', mb: 1.5}}
@@ -617,14 +607,14 @@ const DocumentationPage: React.FC = () => {
                   Workflow Sharing
                 </Typography>
                 <Para>
-                  Workflow X includes a secure consumer data sharing feature that allows Super
-                  Admins to share selected onboarding data with third parties without exposing the
-                  full consumer profile.
+                  Workflow X includes a secure consumer data sharing feature that allows
+                  administrators to share selected onboarding data with third parties without
+                  exposing the full consumer profile.
                 </Para>
                 <SectionTitle>How Sharing Works</SectionTitle>
                 <Para>
                   When a consumer completes an onboarding workflow, their session data is stored
-                  securely. A Super Admin can then generate a share token for that session,
+                  for review. An administrator can then generate a share token for that session,
                   creating a unique, time-limited URL that grants read-only access to selected
                   fields from the consumer's submitted data.
                 </Para>
@@ -632,12 +622,12 @@ const DocumentationPage: React.FC = () => {
                 <StepCard
                   step={1}
                   title="Go to Sessions"
-                  desc="Navigate to the Sessions section in your dashboard and locate the consumer session you want to share."
+                  desc="Navigate to the Sessions section in your dashboard and locate the completed consumer session you want to share."
                 />
                 <StepCard
                   step={2}
-                  title="Open Session Details"
-                  desc="Click on the session to open the full session detail view, showing all data submitted by the consumer."
+                  title="Open Share Panel"
+                  desc="Click the Share button on the completed session row to open the field selection panel."
                 />
                 <StepCard
                   step={3}
@@ -647,23 +637,22 @@ const DocumentationPage: React.FC = () => {
                 <StepCard
                   step={4}
                   title="Generate Share Link"
-                  desc="Click 'Generate Share Link'. A unique URL is created with a secure token. Copy this URL to share with the intended recipient."
+                  desc="Set the link expiration in days and click 'Generate Share Link'. Copy the generated URL or revoke it anytime."
                 />
                 <StepCard
                   step={5}
                   title="Share Responsibly"
-                  desc="Send the share URL to the third party. The link provides read-only access to only the fields you selected. Never share tokens via unsecured channels."
+                  desc="Send the share URL to the intended recipient. The link provides read-only access to only the fields you selected."
                 />
                 <SectionTitle>Share Link Security</SectionTitle>
                 <Para>
-                  Each token is unique and tied to a specific session. Access via a share link is
-                  read-only — recipients cannot modify consumer data. Super Admins control precisely
-                  which fields are visible in every share link, ensuring data minimisation
-                  principles are followed.
+                  Each token is unique, expires automatically after the configured duration, and can
+                  be revoked at any time. Access via a share link is strictly read-only and exposes
+                  only the selected fields.
                 </Para>
               </TabPanel>
 
-              <TabPanel value={tab} index={8}>
+              <TabPanel value={tab} index={7}>
                 <Typography
                   variant="h2"
                   sx={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: { xs: '1.6rem', sm: '2rem' }, color: '#2E2522', mb: 1.5}}

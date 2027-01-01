@@ -18,7 +18,14 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
       } : { display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', gap: 2, py: 6};
 
   return (
-    <Box sx={containerSx}>
+    <Box
+      sx={{
+        ...containerSx,
+        '@keyframes spinLoader': {
+          to: { transform: 'rotate(360deg)' },
+        },
+      }}
+    >
       <svg
         width={size}
         height={size}

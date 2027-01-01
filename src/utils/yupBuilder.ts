@@ -9,7 +9,14 @@ export function buildYupSchema(fields: FormField[]) {
     let schema: Yup.AnySchema;
 
     if (type === 'number') {
-      let numSchema = Yup.number().typeError(`${field.label} must be a number`);
+      let numSchema = Yup.number()
+        .transform((value, originalValue) =>
+          originalValue === '' || originalValue === null || originalValue === undefined
+            ? undefined
+            : value
+        )
+        .nullable()
+        .typeError(`${field.label} must be a number`);
       if (validation.required) numSchema = numSchema.required(`${field.label} is required`);
       if (validation.min !== undefined) numSchema = numSchema.min(validation.min, `${field.label} must be at least ${validation.min}`);
       if (validation.max !== undefined) numSchema = numSchema.max(validation.max, `${field.label} must be at most ${validation.max}`);
@@ -25,7 +32,16 @@ export function buildYupSchema(fields: FormField[]) {
       if (type === 'phone') strSchema = strSchema.matches(/^[+\d\s\-().]{7,15}$/, 'Please enter a valid phone number');
       if (validation.minLength !== undefined) strSchema = strSchema.min(validation.minLength, `${field.label} must be at least ${validation.minLength} characters`);
       if (validation.maxLength !== undefined) strSchema = strSchema.max(validation.maxLength, `${field.label} must be at most ${validation.maxLength} characters`);
-      if (validation.pattern) strSchema = strSchema.matches(new RegExp(validation.pattern), validation.patternMessage || `${field.label} format is invalid`);
+      if (validation.pattern) {
+        try {
+          strSchema = strSchema.matches(
+            new RegExp(validation.pattern),
+            validation.patternMessage || `${field.label} format is invalid`
+          );
+        } catch {
+          // Ignore malformed regex patterns configured by admin
+        }
+      }
       schema = strSchema;
     }
 
