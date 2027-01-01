@@ -18,9 +18,18 @@ import Divider from '@mui/material/Divider';
 import Grid from '@mui/material/Grid';
 
 const SessionManager: React.FC = () => {
-  const sessions = useSelector((s: RootState) => s.sessions.sessions);
-  const workflows = useSelector((s: RootState) => s.workflows.workflows);
+  const currentUser = useSelector((s: RootState) => s.auth.currentUser);
+  const allSessions = useSelector((s: RootState) => s.sessions.sessions);
+  const allWorkflows = useSelector((s: RootState) => s.workflows.workflows);
   const forms = useSelector((s: RootState) => s.forms.forms);
+
+  const workflows = currentUser?.role === 'superadmin'
+    ? allWorkflows
+    : allWorkflows.filter(w => w.createdBy === currentUser?.adminId);
+  const visibleWorkflowIds = new Set(workflows.map(w => w.id));
+  const sessions = currentUser?.role === 'superadmin'
+    ? allSessions
+    : allSessions.filter(sess => visibleWorkflowIds.has(sess.workflowId));
 
   const [shareSession, setShareSession] = useState<ConsumerSession | null>(null);
   const [filterStatus, setFilterStatus] = useState<'all' | 'in-progress' | 'completed'>('all');

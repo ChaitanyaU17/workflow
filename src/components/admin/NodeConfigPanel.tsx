@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { RootState } from '../../app/store';
 import type { WorkflowNodeData, NodeType, FormSchema } from '../../type/type';
-import { updateNodeData } from '../../features/store/workflowsSlice';
+import { updateEdges, updateNodeData } from '../../features/store/workflowsSlice';
 import { addForm, updateForm } from '../../features/store/formsSlice';
 import FormBuilder from './FormBuilder';
 import { generateId } from '../../utils/helpers';
@@ -23,6 +23,7 @@ interface NodeConfigPanelProps {
   nodeId: string;
   nodeData: WorkflowNodeData;
   onClose: () => void;
+  onDeleteNode?: () => void;
 }
 
 const NODE_TYPES: NodeType[] = ['start', 'step', 'decision', 'end'];
@@ -34,23 +35,39 @@ const NODE_TYPE_INFO: Record<NodeType, { icon: string; desc: string; color: stri
   end: { icon: '⏹', desc: 'End of the workflow', color: '#C0392B' },
 };
 
-const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ workflowId, nodeId, nodeData, onClose }) => {
+const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({
+  workflowId,
+  nodeId,
+  nodeData,
+  onClose,
+  onDeleteNode,
+}) => {
   const dispatch = useDispatch();
-  const forms = useSelector((s: RootState) => s.forms.forms);
+  const currentUser = useSelector((s: RootState) => s.auth.currentUser);
+  const allForms = useSelector((s: RootState) => s.forms.forms);
+  const workflow = useSelector((s: RootState) =>
+    s.workflows.workflows.find(w => w.id === workflowId)
+  );
+
+  const forms = currentUser?.role === 'superadmin'
+    ? allForms
+    : allForms.filter(
+        f => !f.createdBy || f.createdBy === (currentUser?.adminId ?? currentUser?.id)
+      );
+
+  const outgoingEdges = (workflow?.edges ?? []).filter(e => e.source === nodeId);
 
   const [label, setLabel] = useState(nodeData.label);
   const [nodeType, setNodeType] = useState<NodeType>(nodeData.nodeType);
   const [stepNo, setStepNo] = useState<number>(nodeData.stepNo ?? 1);
   const [formSchemaId, setFormSchemaId] = useState<string>(nodeData.formSchemaId ?? '');
+  const [branchLabels, setBranchLabels] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      outgoingEdges.map(e => [e.id, typeof e.label === 'string' ? e.label : ''])
+    )
+  );
   const [showFormBuilder, setShowFormBuilder] = useState(false);
   const [editingForm, setEditingForm] = useState<FormSchema | null>(null);
-
-  useEffect(() => {
-    setLabel(nodeData.label);
-    setNodeType(nodeData.nodeType);
-    setStepNo(nodeData.stepNo ?? 1);
-    setFormSchemaId(nodeData.formSchemaId ?? '');
-  }, [nodeId, nodeData]);
 
   const handleSave = () => {
     dispatch(updateNodeData({
@@ -63,11 +80,26 @@ const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ workflowId, nodeId, n
         formSchemaId: nodeType === 'step' ? formSchemaId : undefined,
       },
     }));
+
+    if (nodeType === 'decision' && workflow && outgoingEdges.length > 0) {
+      const updatedEdges = workflow.edges.map(edge =>
+        edge.source === nodeId
+          ? { ...edge, label: branchLabels[edge.id]?.trim() || undefined }
+          : edge
+      );
+      dispatch(updateEdges({ workflowId, edges: updatedEdges }));
+    }
+
     onClose();
   };
 
   const handleCreateForm = () => {
-    const newForm: FormSchema = { id: generateId('fs'), title: `${label} Form`, fields: [] };
+    const newForm: FormSchema = {
+      id: generateId('fs'),
+      title: `${label} Form`,
+      fields: [],
+      createdBy: currentUser?.adminId ?? currentUser?.id,
+    };
     dispatch(addForm(newForm));
     setFormSchemaId(newForm.id);
     setEditingForm(newForm);
@@ -137,6 +169,41 @@ const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ workflowId, nodeId, n
           </Box>
         </Box>
 
+        {nodeType === 'decision' && (
+          <>
+            <Divider />
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#A89890', textTransform: 'uppercase', letterSpacing: 0.8, display: 'block', mb: 1 }}>
+                Outgoing Branch Labels
+              </Typography>
+              {outgoingEdges.length === 0 ? (
+                <Alert severity="info" sx={{ fontSize: '0.78rem' }}>
+                  Connect edges from this decision node to configure branch choices.
+                </Alert>
+              ) : (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                  {outgoingEdges.map((edge, i) => {
+                    const targetNode = workflow?.nodes.find(n => n.id === edge.target);
+                    return (
+                      <TextField
+                        key={edge.id}
+                        label={`Branch ${i + 1} → ${(targetNode?.data.label as string) ?? edge.target}`}
+                        value={branchLabels[edge.id] ?? ''}
+                        onChange={e =>
+                          setBranchLabels(prev => ({ ...prev, [edge.id]: e.target.value }))
+                        }
+                        placeholder={(targetNode?.data.label as string) ?? 'Branch choice label'}
+                        size="small"
+                        fullWidth
+                      />
+                    );
+                  })}
+                </Box>
+              )}
+            </Box>
+          </>
+        )}
+
         {nodeType === 'step' && (
           <>
             <Divider />
@@ -146,7 +213,7 @@ const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ workflowId, nodeId, n
               type="number"
               value={stepNo}
               onChange={e => setStepNo(Number(e.target.value))}
-              slotProps={{htmlInput: {min: 1, max: 20}}}
+              slotProps={{ htmlInput: { min: 1, max: 20 } }}
               fullWidth
               size="small"
               helperText="Order in the onboarding flow"
@@ -164,7 +231,7 @@ const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ workflowId, nodeId, n
                   onChange={e => setFormSchemaId(e.target.value)}
                   fullWidth
                   size="small"
-                  slotProps={{select: {native: true}}}
+                  slotProps={{ select: { native: true } }}
                   helperText="Assign a form for consumers to fill"
                 >
                   <option value="">None selected</option>
@@ -209,9 +276,18 @@ const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ workflowId, nodeId, n
         )}
       </Box>
 
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 2, py: 1.5, borderTop: '1.5px solid rgba(92,79,74,0.18)', bgcolor: '#F7F4F1', flexShrink: 0 }}>
-        <Button variant="outlined" onClick={onClose} sx={{ fontWeight: 600 }}>Cancel</Button>
-        <Button variant="contained" onClick={handleSave} sx={{ fontWeight: 600 }}>Save Node</Button>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, px: 2, py: 1.5, borderTop: '1.5px solid rgba(92,79,74,0.18)', bgcolor: '#F7F4F1', flexShrink: 0 }}>
+        {onDeleteNode && nodeData.nodeType !== 'start' && nodeData.nodeType !== 'end' ? (
+          <Button variant="outlined" color="error" size="small" onClick={onDeleteNode} sx={{ fontWeight: 600 }}>
+            Delete
+          </Button>
+        ) : (
+          <Box />
+        )}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button variant="outlined" onClick={onClose} sx={{ fontWeight: 600 }}>Cancel</Button>
+          <Button variant="contained" onClick={handleSave} sx={{ fontWeight: 600 }}>Save Node</Button>
+        </Box>
       </Box>
     </Box>
   );

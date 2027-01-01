@@ -14,6 +14,7 @@ import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Grid';
 import Divider from '@mui/material/Divider';
 import InputAdornment from '@mui/material/InputAdornment';
+import SearchIcon from '@mui/icons-material/Search';
 
 const WorkflowList: React.FC = () => {
   const dispatch = useDispatch();
@@ -97,7 +98,15 @@ const WorkflowList: React.FC = () => {
           onChange={e => setSearchQuery(e.target.value)}
           size="small"
           sx={{ minWidth: 240 }}
-          slotProps={{ input: { startAdornment: <InputAdornment position="start"></InputAdornment> } }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" sx={{ color: 'text.disabled' }} />
+                </InputAdornment>
+              ),
+            },
+          }}
         />
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Chip label={`${workflows.length} total`} variant="outlined" size="small" />
@@ -138,7 +147,9 @@ const WorkflowList: React.FC = () => {
                   <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                     <Typography variant="caption" color="text.secondary">🔵 {wf.nodes.length} nodes</Typography>
                     <Typography variant="caption" color="text.secondary">↔ {wf.edges.length} connections</Typography>
-                    <Typography variant="caption" color="text.secondary">steps</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      📋 {wf.nodes.filter(n => n.data.nodeType === 'step').length} steps
+                    </Typography>
                   </Box>
                 </Box>
 

@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../../app/store';
 import type { ConsumerSession } from '../../type/type';
-import { addToken } from '../../features/store/shareSlice';
-import { generateId, buildShareUrl, copyToClipboard, formatDate } from '../../utils/helpers';
+import { addToken, revokeToken } from '../../features/store/shareSlice';
+import { generateId, buildShareUrl, copyToClipboard, formatDate, getStepNodes } from '../../utils/helpers';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -21,6 +21,7 @@ interface SharePanelProps {
 
 const SharePanel: React.FC<SharePanelProps> = ({ session, onClose }) => {
   const dispatch = useDispatch();
+  const currentUser = useSelector((s: RootState) => s.auth.currentUser);
   const forms = useSelector((s: RootState) => s.forms.forms);
   const workflow = useSelector((s: RootState) =>
     s.workflows.workflows.find(w => w.id === session.workflowId)
@@ -35,7 +36,7 @@ const SharePanel: React.FC<SharePanelProps> = ({ session, onClose }) => {
 
   if (!workflow) return null;
 
-  const stepNodes = workflow.nodes.filter(n => n.data.nodeType === 'step');
+  const stepNodes = getStepNodes(workflow);
 
   const toggleField = (nodeId: string, fieldName: string) => {
     setSelectedFields(prev => {
@@ -67,7 +68,7 @@ const SharePanel: React.FC<SharePanelProps> = ({ session, onClose }) => {
       allowedFields: selectedFields,
       expiresAt,
       createdAt: new Date().toISOString(),
-      createdBy: 'admin',
+      createdBy: currentUser?.username ?? currentUser?.id ?? 'admin',
     }));
     setSelectedFields({});
   };
@@ -160,15 +161,25 @@ const SharePanel: React.FC<SharePanelProps> = ({ session, onClose }) => {
                       <Typography variant="caption" color="text.secondary">Expires {formatDate(t.expiresAt)}</Typography>
                     </Box>
                   </Box>
-                  <Button
-                    variant={copied === t.token ? 'contained' : 'outlined'}
-                    color={copied === t.token ? 'success' : 'primary'}
-                    size="small"
-                    onClick={() => handleCopy(t.token)}
-                    sx={{ whiteSpace: 'nowrap', minWidth: 80 }}
-                  >
-                    {copied === t.token ? 'Copied' : 'Copy'}
-                  </Button>
+                  <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>
+                    <Button
+                      variant={copied === t.token ? 'contained' : 'outlined'}
+                      color={copied === t.token ? 'success' : 'primary'}
+                      size="small"
+                      onClick={() => handleCopy(t.token)}
+                      sx={{ whiteSpace: 'nowrap', minWidth: 80 }}
+                    >
+                      {copied === t.token ? 'Copied' : 'Copy'}
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      color="error"
+                      size="small"
+                      onClick={() => dispatch(revokeToken(t.token))}
+                    >
+                      Revoke
+                    </Button>
+                  </Box>
                 </Paper>
               ))}
             </Box>

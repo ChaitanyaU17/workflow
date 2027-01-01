@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../app/store';
-import { formatDate } from '../../utils/helpers';
+import { formatDate, getStepNodes } from '../../utils/helpers';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Paper from '@mui/material/Paper';
@@ -60,7 +60,7 @@ const ShareView: React.FC = () => {
     );
   }
 
-  const stepNodes = workflow.nodes.filter(n => n.data.nodeType === 'step');
+  const stepNodes = getStepNodes(workflow);
   const allowedFields = shareToken.allowedFields;
 
   const sections = stepNodes

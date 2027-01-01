@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useRef } from 'react';
+import React, { useCallback, useMemo, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -35,17 +35,28 @@ const NODE_PALETTE: { type: NodeType; label: string; icon: string; color: string
   { type: 'end', label: 'End', icon: '⏹', color: '#C0392B' },
 ];
 
-const WorkflowDesigner: React.FC = () => {
-  const { workflowId } = useParams<{ workflowId: string }>();
+function computeNewNodePosition(count: number): { x: number; y: number } {
+  return {
+    x: 140 + (count % 4) * 180,
+    y: 120 + Math.floor(count / 4) * 110,
+  };
+}
+
+const WorkflowDesignerInner: React.FC<{ workflowId: string }> = ({ workflowId }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
+  const currentUser = useSelector((s: RootState) => s.auth.currentUser);
   const workflow = useSelector((s: RootState) =>
     s.workflows.workflows.find(w => w.id === workflowId)
   );
+
+  const hasAccess =
+    Boolean(workflow) &&
+    (currentUser?.role === 'superadmin' || workflow?.createdBy === currentUser?.adminId);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [workflowName, setWorkflowName] = useState(workflow?.name ?? '');
@@ -54,41 +65,34 @@ const WorkflowDesigner: React.FC = () => {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
 
-  if (!workflow) {
-    return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 2, bgcolor: '#F7F4F1' }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, color: '#2E2522' }}>Workflow not found</Typography>
-        <Button variant="contained" onClick={() => navigate('/admin')} sx={{ fontWeight: 600 }}>← Back to List</Button>
-      </Box>
-    );
-  }
-
-  const nodes = workflow.nodes as WorkflowNode[];
-  const edges = workflow.edges as WorkflowEdge[];
-  const selectedNode = selectedNodeId ? nodes.find(n => n.id === selectedNodeId) : null;
+  const nodes = useMemo(() => (workflow?.nodes ?? []) as WorkflowNode[], [workflow]);
+  const edges = useMemo(() => (workflow?.edges ?? []) as WorkflowEdge[], [workflow]);
 
   const onNodesChange: OnNodesChange = useCallback(
     (changes) => {
+      if (!workflow) return;
       const updated = applyNodeChanges(changes, nodes) as WorkflowNode[];
       dispatch(updateNodes({ workflowId: workflow.id, nodes: updated }));
     },
-    [nodes, dispatch, workflow.id]
+    [nodes, dispatch, workflow]
   );
 
   const onEdgesChange: OnEdgesChange = useCallback(
     (changes) => {
+      if (!workflow) return;
       const updated = applyEdgeChanges(changes, edges) as WorkflowEdge[];
       dispatch(updateEdges({ workflowId: workflow.id, edges: updated }));
     },
-    [edges, dispatch, workflow.id]
+    [edges, dispatch, workflow]
   );
 
   const onConnect: OnConnect = useCallback(
     (connection) => {
+      if (!workflow) return;
       const updated = addEdge({ ...connection, id: generateId('e') }, edges) as WorkflowEdge[];
       dispatch(updateEdges({ workflowId: workflow.id, edges: updated }));
     },
-    [edges, dispatch, workflow.id]
+    [edges, dispatch, workflow]
   );
 
   const onNodeClick = useCallback((_: React.MouseEvent, node: WorkflowNode) => {
@@ -101,14 +105,27 @@ const WorkflowDesigner: React.FC = () => {
     if (isMobile) setConfigOpen(false);
   }, [isMobile]);
 
+  if (!workflow || !hasAccess) {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: 2, bgcolor: '#F7F4F1' }}>
+        <Typography variant="h5" sx={{ fontWeight: 700, color: '#2E2522' }}>
+          {workflow ? 'Access denied to this workflow' : 'Workflow not found'}
+        </Typography>
+        <Button variant="contained" onClick={() => navigate('/admin')} sx={{ fontWeight: 600 }}>← Back to List</Button>
+      </Box>
+    );
+  }
+
+  const selectedNode = selectedNodeId ? nodes.find(n => n.id === selectedNodeId) : null;
+
   const addNode = (type: NodeType, label: string) => {
     const id = generateId('n');
     const stepNodes = nodes.filter(n => n.data.nodeType === 'step');
-    const newStepNo = stepNodes.length + 1;
+    const newStepNo = Math.max(0, ...stepNodes.map(n => n.data.stepNo ?? 0)) + 1;
     const newNode: WorkflowNode = {
       id,
       type: 'default',
-      position: { x: 100 + Math.random() * 300, y: 100 + Math.random() * 200 },
+      position: computeNewNodePosition(nodes.length),
       data: {
         label,
         nodeType: type,
@@ -117,6 +134,19 @@ const WorkflowDesigner: React.FC = () => {
     };
     dispatch(updateNodes({ workflowId: workflow.id, nodes: [...nodes, newNode] }));
     if (isMobile) setPaletteOpen(false);
+  };
+
+  const handleDeleteNode = (targetNodeId: string) => {
+    dispatch(updateNodes({
+      workflowId: workflow.id,
+      nodes: nodes.filter(n => n.id !== targetNodeId),
+    }));
+    dispatch(updateEdges({
+      workflowId: workflow.id,
+      edges: edges.filter(e => e.source !== targetNodeId && e.target !== targetNodeId),
+    }));
+    setSelectedNodeId(null);
+    setConfigOpen(false);
   };
 
   const handleSave = () => {
@@ -276,10 +306,12 @@ const WorkflowDesigner: React.FC = () => {
         {!isMobile && selectedNode && (
           <Box component="aside" sx={{ width: 320, borderLeft: '1.5px solid rgba(92,79,74,0.18)', bgcolor: '#FFFFFF', overflowY: 'auto', flexShrink: 0 }}>
             <NodeConfigPanel
+              key={selectedNode.id}
               workflowId={workflow.id}
               nodeId={selectedNode.id}
               nodeData={selectedNode.data as WorkflowNodeData}
               onClose={() => setSelectedNodeId(null)}
+              onDeleteNode={() => handleDeleteNode(selectedNode.id)}
             />
           </Box>
         )}
@@ -295,15 +327,22 @@ const WorkflowDesigner: React.FC = () => {
         <Box sx={{ width: 40, height: 4, bgcolor: 'rgba(92,79,74,0.2)', borderRadius: 2, mx: 'auto', mt: 1.5, mb: 0.5, flexShrink: 0 }} />
         {selectedNode && (
           <NodeConfigPanel
+            key={selectedNode.id}
             workflowId={workflow.id}
             nodeId={selectedNode.id}
             nodeData={selectedNode.data as WorkflowNodeData}
             onClose={() => { setConfigOpen(false); setSelectedNodeId(null); }}
+            onDeleteNode={() => handleDeleteNode(selectedNode.id)}
           />
         )}
       </Drawer>
     </Box>
   );
+};
+
+const WorkflowDesigner: React.FC = () => {
+  const { workflowId = '' } = useParams<{ workflowId: string }>();
+  return <WorkflowDesignerInner key={workflowId} workflowId={workflowId} />;
 };
 
 export default WorkflowDesigner;
