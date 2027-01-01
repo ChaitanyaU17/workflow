@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { hashPassword, isHashedPassword } from '../../utils/authCrypto';
 
 export interface AdminAccount {
   id: string;
@@ -27,7 +28,12 @@ const adminsSlice = createSlice({
       const exists = state.admins.some(
         a => a.username.toLowerCase() === action.payload.username.toLowerCase()
       );
-      if (!exists) state.admins.push(action.payload);
+      if (!exists) {
+        const password = isHashedPassword(action.payload.password)
+          ? action.payload.password
+          : hashPassword(action.payload.password);
+        state.admins.push({ ...action.payload, password });
+      }
     },
     updateAdmin(state, action: PayloadAction<AdminAccount>) {
       const idx = state.admins.findIndex(a => a.id === action.payload.id);
@@ -45,7 +51,11 @@ const adminsSlice = createSlice({
       action: PayloadAction<{ id: string; newPassword: string }>
     ) {
       const admin = state.admins.find(a => a.id === action.payload.id);
-      if (admin) admin.password = action.payload.newPassword;
+      if (admin) {
+        admin.password = isHashedPassword(action.payload.newPassword)
+          ? action.payload.newPassword
+          : hashPassword(action.payload.newPassword);
+      }
     },
   },
 });

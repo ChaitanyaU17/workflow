@@ -5,6 +5,7 @@ import * as Yup from 'yup';
 import type { RootState } from '../../app/store';
 import { addAdmin } from '../../features/store/adminsSlice';
 import { generateId } from '../../utils/helpers';
+import { hashPassword } from '../../utils/authCrypto';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -88,7 +89,7 @@ const CreateAdminDialog: React.FC<Props> = ({ open, onClose }) => {
           name: values.name.trim(),
           username: values.username.trim().toLowerCase(),
           email: values.email.trim().toLowerCase(),
-          password: values.password,
+          password: hashPassword(values.password),
           isActive: true,
           createdAt: new Date().toISOString(),
           createdBy: 'superadmin',

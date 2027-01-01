@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -37,7 +37,7 @@ const SuperAdminLogin: React.FC = () => {
     (s: RootState) => s.auth
   );
 
-  const from = (location.state as any)?.from?.pathname ?? '/superadmin';
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/superadmin';
 
   useEffect(() => {
     if (isAuthenticated && currentUser?.role === 'superadmin') {
@@ -61,6 +61,7 @@ const SuperAdminLogin: React.FC = () => {
     onSubmit: (values, { setSubmitting }) => {
       setTimeout(() => {
         if (
+          Boolean(SA_USERNAME && SA_PASSWORD) &&
           values.username.trim() === SA_USERNAME &&
           values.password === SA_PASSWORD
         ) {
@@ -176,8 +177,8 @@ const SuperAdminLogin: React.FC = () => {
           <Typography variant="caption" sx={{ textAlign: 'center', color: '#A89890', display: 'block' }} >
             Admin?{' '}
             <Box
-              component="a"
-              href="/admin/login"
+              component={Link}
+              to="/admin/login"
               sx={{ color: '#5C4F4A', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' }}}
               >
               Login here

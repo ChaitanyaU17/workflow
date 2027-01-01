@@ -5,6 +5,8 @@ import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import type { RootState } from '../../app/store';
 import { loginSuccess, loginFailure, clearLoginError } from '../../features/store/authSlice';
+import { resetAdminPassword } from '../../features/store/adminsSlice';
+import { hashPassword, isHashedPassword, verifyPassword } from '../../utils/authCrypto';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -35,7 +37,7 @@ const AdminLogin: React.FC = () => {
   );
   const admins = useSelector((s: RootState) => s.admins.admins);
 
-  const from = (location.state as any)?.from?.pathname ?? '/admin';
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/admin';
 
   useEffect(() => {
     if (
@@ -66,11 +68,14 @@ const AdminLogin: React.FC = () => {
         const admin = admins.find(
           (a) =>
             a.username.toLowerCase() === values.username.trim().toLowerCase() &&
-            a.password === values.password &&
+            verifyPassword(values.password, a.password) &&
             a.isActive
         );
 
         if (admin) {
+          if (!isHashedPassword(admin.password)) {
+            dispatch(resetAdminPassword({ id: admin.id, newPassword: hashPassword(values.password) }));
+          }
           dispatch(
             loginSuccess({
               id: admin.id,
